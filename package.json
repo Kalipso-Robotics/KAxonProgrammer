@@ -12,7 +12,7 @@
     "compare": "node tools/compare-capture.ts"
   },
   "engines": {
-    "node": ">=22.18"
+    "node": "24.x"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -31,7 +31,7 @@ To give several servos the same settings, set one up, press **Save as preset** a
 
 ## Run it on your computer
 
-Needs Node 22.18 or newer.
+Needs Node 24.
 
 ```
 npm install
@@ -44,7 +44,7 @@ To test against Axon's firmware files too, see [firmware/README.md](firmware/REA
 
 ## Publishing
 
-Merging to `main` runs the tests and publishes to GitHub Pages. Once, in the repository settings, set **Pages > Source** to **GitHub Actions**.
+The site is hosted on Vercel, set up by `vercel.json`. Once the repository is connected to a Vercel project, every push to `main` is tested and published. A failed test stops the update.
 
 ## Credits
 

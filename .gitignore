@@ -8,3 +8,4 @@ firmware/*
 *.pcapng
 *.sfw
 *.sfm
+.vercel/
