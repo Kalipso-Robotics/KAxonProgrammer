@@ -29,8 +29,8 @@ export function pickFile(accept: string): Promise<File | null> {
   });
 }
 
-/** Modal question. Resolves true only when the confirm button is pressed. */
-export function ask(o: { title: string; body: Child[]; confirm: string; danger?: boolean; check?: string }): Promise<boolean> {
+/** Modal question. Resolves true only when confirmed. With `form`, the body has inputs and Enter confirms. */
+export function ask(o: { title: string; body: Child[]; confirm: string; danger?: boolean; check?: string; form?: boolean }): Promise<boolean> {
   return new Promise((resolve) => {
     const ok = h('button', { type: 'submit', value: 'ok', className: o.danger ? 'btn danger' : 'btn primary', disabled: !!o.check }, o.confirm);
     const box = o.check && h('label', { className: 'check' },
@@ -38,7 +38,7 @@ export function ask(o: { title: string; body: Child[]; confirm: string; danger?:
     const d = h('dialog', { 'aria-label': o.title },
       h('form', { method: 'dialog' },
         h('h2', {}, o.title), h('div', { className: 'dialog-body' }, ...o.body), box || null,
-        h('div', { className: 'actions' }, h('button', { type: 'submit', value: 'cancel', className: 'btn', autofocus: true }, 'Cancel'), ok)));
+        h('div', { className: 'actions' }, h('button', { type: o.form ? 'button' : 'submit', value: 'cancel', className: 'btn', autofocus: !o.form, onclick: () => { if (o.form) d.close('cancel'); } }, 'Cancel'), ok)));
     d.addEventListener('close', () => { d.remove(); resolve(d.returnValue === 'ok'); });
     document.body.append(d);
     d.showModal();

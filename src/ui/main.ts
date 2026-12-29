@@ -2,6 +2,7 @@ import './style.css';
 import { changed, encode, format, invalid, readAll, transfer, type Field, type NumberField, type Values } from '../core/fields.ts';
 import { extension, fieldsFor, fileMode, parseFile, toFile } from '../core/files.ts';
 import { parseFirmware, type Firmware } from '../core/firmware.ts';
+import { exportPresets, importPresets, NAME_MAX, presetValues, samePreset, type Preset } from '../core/presets.ts';
 import { FlashError, modelLabel, type Mode, type Programmer, type ServoInfo } from '../core/programmer.ts';
 import { SimulatedServo, SimulatedTransport } from '../core/simulator.ts';
 import { DeviceGoneError, hex, traced, V1_VENDOR, type Transport } from '../core/transport.ts';
@@ -9,7 +10,7 @@ import { rescaleRange, V1Programmer } from '../core/v1.ts';
 import { V2Programmer, type V2Status } from '../core/v2.ts';
 import { knownDevice, pickDevice, webHidAvailable, WebHidTransport } from '../core/webhid.ts';
 import { ask, download, h, pickFile } from './dom.ts';
-import { backupBlock, backups, flashNote, saveBackup, setFlashNote } from './store.ts';
+import { backupBlock, backups, deletePreset, flashNote, presets, saveBackup, savePresets, setFlashNote } from './store.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 
@@ -182,6 +183,86 @@ const saveFile = () => {
   if (why) { say('bad', `${why}.`); render(); return; }
   download(`${modelLabel(s.model).replaceAll(' ', '-')}-${s.mode}.${extension(s.generation)}`, toFile(s.generation, encode(s.fields, s.block, draft)));
 };
+
+// ---- presets ----
+const applyPreset = (p: Preset) => {
+  const s = servo!;
+  try {
+    const { values, skipped } = presetValues(p, s.generation, s.fields);
+    // Start from the servo, so nothing left over from another preset is written.
+    draft = { ...readAll(s.fields, s.block), ...values };
+    const n = dirty().length;
+    say('info', [
+      n ? `"${p.name}" filled in. ${n} setting${n > 1 ? 's differ' : ' differs'} from this servo. Check, then press Write.` : `This servo already matches "${p.name}".`,
+      p.model && p.model !== s.model ? `It was made on a ${modelLabel(p.model)}, so check the power setting.` : '',
+      skipped.length ? `Not available on this servo: ${skipped.join(', ')}.` : '',
+    ].filter(Boolean).join(' '));
+  } catch (e) { say('bad', message(e)); }
+  render();
+};
+
+const newPreset = () => act('Saving preset', async () => {
+  const s = servo!;
+  const values = { ...draft };
+  const name = h('input', { type: 'text', id: 'preset-name', maxLength: NAME_MAX, required: true, pattern: '.*\\S.*', title: 'Type a name', autocomplete: 'off', autofocus: true });
+  // A servo's own name label is personal to it, so it starts unticked.
+  const boxes = s.fields.map((f) => ({ f, box: h('input', { type: 'checkbox', checked: f.key !== 'name' }) }));
+  const ok = await ask({
+    title: 'Save as preset', confirm: 'Save preset', form: true,
+    body: [
+      h('label', { htmlFor: 'preset-name' }, 'Name'), name,
+      h('p', { className: 'quiet' }, 'Untick anything that should stay different on each servo, such as Neutral or Inversion.'),
+      h('div', { className: 'picks' }, ...boxes.map(({ f, box }) => h('label', { className: 'check' }, box, h('span', {}, f.label, h('small', {}, format(f, values[f.key])))))),
+    ],
+  });
+  if (!ok) return;
+  const picked = boxes.filter(({ box }) => box.checked).map(({ f }) => f);
+  if (!picked.length) throw new Error('Tick at least one setting to save a preset.');
+  const why = picked.map((f) => invalid(f, values[f.key])).find(Boolean);
+  if (why) throw new Error(`${why}. The preset was not saved.`);
+  const p: Preset = {
+    name: name.value.trim(), generation: s.generation, mode: s.mode, model: s.model,
+    values: Object.fromEntries(picked.map((f) => [f.key, values[f.key]])),
+  };
+  if (presets().some((x) => samePreset(x, p)) && !(await ask({ title: `Replace "${p.name}"?`, body: ['A preset with this name already exists.'], confirm: 'Replace' }))) return;
+  savePresets([p]);
+  say('good', `Preset "${p.name}" saved.`);
+});
+
+const removePreset = (p: Preset) => act('Deleting preset', async () => {
+  if (!(await ask({ title: `Delete "${p.name}"?`, body: ['This only removes the preset. Servos keep their settings.'], confirm: 'Delete', danger: true }))) return;
+  deletePreset(p);
+  say('info', `Preset "${p.name}" deleted.`);
+});
+
+const loadPresets = () => act('Importing presets', async () => {
+  const file = await pickFile('.json');
+  if (!file) return;
+  const added = importPresets(await file.text());
+  const clash = presets().filter((x) => added.some((p) => samePreset(p, x)));
+  if (clash.length && !(await ask({ title: 'Replace presets with the same name?', body: [clash.map((p) => p.name).join(', ')], confirm: 'Replace' }))) return;
+  savePresets(added);
+  say('good', `Imported ${added.length} preset${added.length > 1 ? 's' : ''}.`);
+});
+
+function presetsView(s: ServoInfo) {
+  const all = presets();
+  const mine = all.filter((p) => p.generation === s.generation);
+  return h('section', { className: 'card' }, h('h2', {}, 'Presets'),
+    mine.length
+      ? h('ul', { className: 'backups' }, ...mine.map((p) => {
+        const n = Object.keys(p.values).length;
+        return h('li', {},
+          h('span', {}, p.name, h('small', {}, `${p.mode === 'cr' ? 'CR' : 'Servo'} mode, ${n} setting${n > 1 ? 's' : ''}`)),
+          h('button', { type: 'button', className: 'btn small', disabled: !!working, 'aria-label': `Apply ${p.name}`, onclick: () => applyPreset(p) }, 'Apply'),
+          h('button', { type: 'button', className: 'btn small', disabled: !!working, 'aria-label': `Delete ${p.name}`, onclick: () => void removePreset(p) }, 'Delete'));
+      }))
+      : h('p', { className: 'quiet' }, 'Save these settings under a name, then apply them to your other servos.'),
+    h('div', { className: 'actions' },
+      button('Save as preset', newPreset, { cls: 'small' }),
+      button('Import', loadPresets, { cls: 'small' }),
+      all.length ? button('Export all', () => download('kaxon-presets.json', exportPresets(presets())), { cls: 'small' }) : null));
+}
 
 // ---- flashing ----
 let leaving: ((e: BeforeUnloadEvent) => void) | null = null;
@@ -450,6 +531,7 @@ function servoView() {
       ...groups.map((g) => h('fieldset', {}, h('legend', {}, g), ...s.fields.filter((f) => f.group === g).map(control)))),
     h('aside', {},
       dial() ? h('section', { className: 'card dial-card' }, dial()) : null,
+      presetsView(s),
       p instanceof V2Programmer ? liveView(p) : null,
       h('section', { className: 'card' }, h('h2', {}, 'Mode'),
         h('p', {}, `This servo is in ${s.mode === 'cr' ? 'continuous rotation' : 'servo'} mode. Switching means flashing a file downloaded from Axon.`),

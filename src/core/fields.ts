@@ -57,6 +57,7 @@ export function invalid(f: Field, v: Value): string | null {
   if (f.kind === 'number' && !(Number.isInteger(v) && (v as number) >= f.min && (v as number) <= f.max)) {
     return `${f.label} must be between ${format(f, f.min)} and ${format(f, f.max)}`;
   }
+  if (f.kind === 'toggle' && typeof v !== 'boolean') return `${f.label} must be on or off`;
   if (f.kind === 'select' && !f.options.some((o) => o.value === v)) return `${f.label} has an unknown value`;
   if (f.kind === 'text' && !(typeof v === 'string' && v.length <= f.maxLength && /^[ -~]*$/.test(v))) {
     return `${f.label} must be at most ${f.maxLength} plain characters`;

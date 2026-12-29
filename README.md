@@ -25,6 +25,10 @@ The V1 box only works with V1 servos, and the V2 box only with V2 servos. That i
 
 Every servo is backed up when it is read and before it is written. Backups stay in this browser; use **Save file** to keep a copy. `.svo` (V1) and `.svp` (V2) files are the same format Axon's software uses.
 
+### Presets
+
+To give several servos the same settings, set one up, press **Save as preset** and choose which settings it includes. Then plug in each servo, press **Apply** and **Write**. **Export all** and **Import** share presets with teammates as a file. V1 and V2 presets are separate, because their settings use different scales.
+
 ## Run it on your computer
 
 Needs Node 22.18 or newer.

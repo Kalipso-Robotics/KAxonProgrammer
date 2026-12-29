@@ -90,6 +90,8 @@ aside { display: grid; gap: 16px; align-content: start; }
 .backups li { display: flex; gap: 6px; align-items: center; padding: 6px 0; }
 .backups li + li { border-top: 1px solid var(--line); }
 .backups span { flex: 1; min-width: 0; }
+.backups span { overflow-wrap: anywhere; }
+.picks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; max-height: 45vh; overflow: auto; }
 small { display: block; color: var(--soft); }
 
 .writebar { position: sticky; bottom: 0; grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 0; background: var(--bg); border-top: 1px solid var(--line); }

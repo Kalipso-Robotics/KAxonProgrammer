@@ -1,5 +1,6 @@
 /** Backups and the "flash in progress" note, kept in this browser only. */
 import type { Generation } from '../core/firmware.ts';
+import { samePreset, type Preset } from '../core/presets.ts';
 import type { Mode, ServoInfo } from '../core/programmer.ts';
 
 export interface Backup {
@@ -11,6 +12,7 @@ export interface FlashNote { generation: Generation; model: string; time: number
 
 const BACKUPS = 'kaxon.backups';
 const FLASH = 'kaxon.flash';
+const PRESETS = 'kaxon.presets';
 const KEEP = 200;
 
 const toHex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
@@ -39,6 +41,19 @@ export function saveBackup(s: ServoInfo, reason: string): Backup {
   }
   return entry;
 }
+
+export const presets = (): Preset[] => load<Preset[]>(PRESETS, []);
+
+function storePresets(list: Preset[]) {
+  const text = JSON.stringify(list.sort((a, b) => a.name.localeCompare(b.name)));
+  try { localStorage.setItem(PRESETS, text); } catch { /* checked below */ }
+  if (localStorage.getItem(PRESETS) !== text) throw new Error('This browser would not store the preset. Turn off private browsing or free up space, then try again.');
+}
+/** Adds presets, replacing any with the same name for the same kind of servo. */
+export function savePresets(added: Preset[]) {
+  storePresets(added.reduce((list, p) => [...list.filter((x) => !samePreset(x, p)), p], presets()));
+}
+export const deletePreset = (p: Preset) => storePresets(presets().filter((x) => !samePreset(x, p)));
 
 export const flashNote = () => load<FlashNote | null>(FLASH, null);
 export function setFlashNote(n: FlashNote | null) {
