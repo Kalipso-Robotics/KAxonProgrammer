@@ -1,0 +1,23 @@
+{
+  "name": "kaxon-programmer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser-based programmer for Axon V1 and V2 servos (unofficial)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "node --test test/*.test.ts",
+    "compare": "node tools/compare-capture.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/w3c-web-hid": "^1.0.7",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

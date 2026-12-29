@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.DS_Store
+# Axon's firmware and USB recordings stay on your own computer.
+firmware/*
+!firmware/README.md
+*.pcap
+*.pcapng
+*.sfw
+*.sfm
